@@ -39,13 +39,12 @@
         "type": "SHA256",
         "value": "={{ $json.signed }}",
         "dataPropertyName": "signature",
-        "secret": "PASTE_HMAC_SECRET_HERE",
         "encoding": "hex"
       },
       "id": "sign",
       "name": "Sign",
       "type": "n8n-nodes-base.crypto",
-      "typeVersion": 1,
+      "typeVersion": 2,
       "position": [
         440,
         0
@@ -153,9 +152,10 @@
     },
     {
       "parameters": {
-        "content": "## Keyword reply bot\n1. In TehProf Dialogs open **Settings → API** and create a key with the permissions *see lines*, *send messages* and *manage webhooks*.\n2. In n8n create a **Header Auth** credential: name `Authorization`, value `Bearer gw_…`. Select it in the HTTP Request nodes.\n3. Activate the workflow and register its **production** URL with `PUT /webhook/` (see `curl/quickstart.sh`).\n4. Paste the returned `hmac_secret` into the **Sign** node.",
+        "content": "## Keyword reply bot\n1. In TehProf Dialogs open **Settings → API** and create a key with the permissions *see lines*, *send messages* and *manage webhooks*. Tick the lines the bot may use.\n2. Create a **Header Auth** credential (`Authorization`: `Bearer gw_…`) and select it in **Send reply**.\n3. Publish the workflow and register its production URL with `PUT https://dialogs.tehprof.kz/api/v1/gw/webhook/`. A ready command is in the [examples repository](https://github.com/tehprof/tehprof-dialogs-api-examples).\n4. Put the returned `hmac_secret` into a **Crypto** credential (field *Hmac Secret*) and select it in **Sign**.\n5. Edit the words and answers in **Your rule**.",
         "width": 620,
-        "height": 320
+        "height": 340,
+        "color": 3
       },
       "id": "note",
       "name": "Note",
@@ -163,7 +163,7 @@
       "typeVersion": 1,
       "position": [
         0,
-        -380
+        -420
       ]
     }
   ],

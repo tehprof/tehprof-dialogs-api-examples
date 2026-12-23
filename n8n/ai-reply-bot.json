@@ -1,5 +1,5 @@
 {
-  "name": "TehProf Dialogs: AI reply bot for WhatsApp, Telegram and MAX",
+  "name": "Answer WhatsApp, Telegram and MAX customers with AI and hand over to a person in TehProf Dialogs",
   "nodes": [
     {
       "parameters": {
@@ -39,13 +39,12 @@
         "type": "SHA256",
         "value": "={{ $json.signed }}",
         "dataPropertyName": "signature",
-        "secret": "PASTE_HMAC_SECRET_HERE",
         "encoding": "hex"
       },
       "id": "sign",
       "name": "Sign",
       "type": "n8n-nodes-base.crypto",
-      "typeVersion": 1,
+      "typeVersion": 2,
       "position": [
         440,
         0
@@ -84,7 +83,7 @@
         "promptType": "define",
         "text": "={{ $json.text }}",
         "options": {
-          "systemMessage": "You answer customers of our company in a messenger. Reply in the customer's language, in one to three short sentences. Use only these facts:\n- We are open Monday to Friday, 9:00 to 18:00.\n- Prices: https://example.com/prices\nIf the answer is not in the facts, say that a colleague will reply soon. Never invent prices, dates or promises."
+          "systemMessage": "=You answer customers of our company in a messenger. Reply in the customer's language, in one to three short sentences.\nUse only these facts:\n{{ $json.company_facts }}\nNever invent prices, dates or promises. If the facts do not answer the question, or the customer asks for a person, return exactly one word: HUMAN"
         }
       },
       "id": "write-an-answer",
@@ -92,9 +91,10 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 1.7,
       "position": [
-        1100,
+        1380,
         0
-      ]
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -110,7 +110,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        1060,
+        1340,
         220
       ]
     },
@@ -125,21 +125,21 @@
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
       "position": [
-        1240,
+        1520,
         220
       ]
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "// The agent returns { output }; take the chat from the message it answered\nconst m = $('Skip repeats').item.json;\nreturn { json: { ...m, reply: $json.output } };"
+        "jsCode": "// No answer in the facts, a request for a person or a failed model: send the handover text instead\nconst m = $('Your settings').item.json;\nconst answer = String($json.output ?? '').trim();\nconst human = !answer || /\\bHUMAN\\b/.test(answer);\nreturn { json: { ...m, human, reply: human ? m.handover_text : answer } };"
       },
       "id": "prepare-reply",
       "name": "Prepare reply",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1440,
+        1760,
         0
       ]
     },
@@ -159,7 +159,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1660,
+        1980,
         0
       ],
       "retryOnFail": true,
@@ -168,17 +168,112 @@
     },
     {
       "parameters": {
-        "content": "## AI reply bot\n1. In TehProf Dialogs open **Settings → API** and create a key with the permissions *see lines*, *send messages* and *manage webhooks*.\n2. In n8n create a **Header Auth** credential: name `Authorization`, value `Bearer gw_…`. Select it in the HTTP Request nodes.\n3. Activate the workflow and register its **production** URL with `PUT /webhook/` (see `curl/quickstart.sh`).\n4. Paste the returned `hmac_secret` into the **Sign** node.\n5. Select your OpenAI credential in **OpenAI model**, or replace that node with any other chat model.\n6. Put your own facts into the system message of **Write an answer**.",
-        "width": 620,
-        "height": 400
+        "assignments": {
+          "assignments": [
+            {
+              "id": "facts",
+              "name": "company_facts",
+              "type": "string",
+              "value": "- We are open Monday to Friday, 9:00 to 18:00.\n- Delivery inside the city takes one day.\n- Prices: https://example.com/prices"
+            },
+            {
+              "id": "handover",
+              "name": "handover_text",
+              "type": "string",
+              "value": "Thank you! A colleague will reply to you here soon."
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
       },
-      "id": "note",
-      "name": "Note",
+      "id": "your-settings",
+      "name": "Your settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow helps sales and support teams answer customers who write to a company number in WhatsApp, Telegram or MAX. [TehProf Dialogs](https://dialogs.tehprof.kz/?lang=en&utm_source=n8n&utm_medium=template&utm_content=ai-reply-bot) delivers every new message to the webhook. The workflow checks the signature, skips repeated deliveries and ignores groups, service notices and its own messages.\n\nAn AI agent answers in the customer's language from your facts and remembers the last ten messages of the chat. If the facts have no answer, the customer asks for a person or the model fails, the customer gets your handover text. The team sees the whole conversation in the shared inbox and in Bitrix24, Kommo or 1C.\n\n### Setup\n1. In TehProf Dialogs open **Settings → API** and create a key with the permissions *see lines*, *send messages* and *manage webhooks*. Tick the lines the bot may use.\n2. Create a **Header Auth** credential (`Authorization`: `Bearer gw_…`) and select it in **Send reply**.\n3. Publish the workflow and register its production URL with `PUT https://dialogs.tehprof.kz/api/v1/gw/webhook/`. A ready command is in the [examples repository](https://github.com/tehprof/tehprof-dialogs-api-examples).\n4. Put the returned `hmac_secret` into a **Crypto** credential (field *Hmac Secret*) and select it in **Sign**.\n5. Select your OpenAI credential in **OpenAI model**.\n6. Write your facts and handover text in **Your settings**.\n7. Send a test message from another phone.\n\n### Customization\nReplace the OpenAI node with any other chat model.\n\n### Limitations\nThe bot answers text only. It does not know when a colleague is already replying, so agree on working hours or lines for it. Tested on n8n 3.7.5.",
+        "width": 500,
+        "height": 820,
+        "color": 3
+      },
+      "id": "overview",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        0,
-        -460
+        -560,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Accept only genuine customer messages\nChecks the signature and its age, then keeps new texts from customers.",
+        "width": 880,
+        "height": 360,
+        "color": 7
+      },
+      "id": "section-1",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Skip repeats, add your facts\nThe same message is never answered twice.",
+        "width": 440,
+        "height": 360,
+        "color": 7
+      },
+      "id": "section-2",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        850,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Answer or hand over\nNo answer in the facts means a colleague takes over.",
+        "width": 640,
+        "height": 560,
+        "color": 7
+      },
+      "id": "section-3",
+      "name": "Section 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Reply in the same chat",
+        "width": 240,
+        "height": 360,
+        "color": 7
+      },
+      "id": "section-4",
+      "name": "Section 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1950,
+        -180
       ]
     }
   ],
@@ -231,7 +326,7 @@
       "main": [
         [
           {
-            "node": "Write an answer",
+            "node": "Your settings",
             "type": "main",
             "index": 0
           }
@@ -277,6 +372,17 @@
           {
             "node": "Write an answer",
             "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your settings": {
+      "main": [
+        [
+          {
+            "node": "Write an answer",
+            "type": "main",
             "index": 0
           }
         ]
