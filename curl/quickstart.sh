@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # First steps with the TehProf Dialogs Gateway API.
-#   DIALOGS_KEY=gw_... ./quickstart.sh channels
-#   DIALOGS_KEY=gw_... ./quickstart.sh webhook https://your-service.example/dialogs 32
-#   DIALOGS_KEY=gw_... ./quickstart.sh allowed 32 77010009988
-#   DIALOGS_KEY=gw_... ./quickstart.sh send 32 77010009988 order-42-reply "Your order is ready"
-#   DIALOGS_KEY=gw_... ./quickstart.sh outcome order-42-reply
+#   DIALOGS_KEY=gw_... bash quickstart.sh channels
+#   DIALOGS_KEY=gw_... bash quickstart.sh webhook https://your-service.example/dialogs 32
+#   DIALOGS_KEY=gw_... bash quickstart.sh allowed 32 77010009988
+#   DIALOGS_KEY=gw_... bash quickstart.sh send 32 77010009988 order-42-reply "Your order is ready"
+#   DIALOGS_KEY=gw_... bash quickstart.sh outcome order-42-reply
 set -euo pipefail
 : "${DIALOGS_KEY:?Create a key in TehProf Dialogs: Settings -> API}"
 API=${DIALOGS_API:-https://dialogs.tehprof.kz/api/v1/gw}
