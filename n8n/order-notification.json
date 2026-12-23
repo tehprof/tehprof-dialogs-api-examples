@@ -1,0 +1,194 @@
+{
+  "name": "TehProf Dialogs: order notification, text or approved WhatsApp template",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order-shipped",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "order-shipped",
+      "name": "Order shipped",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "order-shipped"
+    },
+    {
+      "parameters": {
+        "url": "https://dialogs.tehprof.kz/api/v1/gw/allowed/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "channel_id",
+              "value": "={{ $json.body.channel_id }}"
+            },
+            {
+              "name": "chat_id",
+              "value": "={{ $json.body.phone }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "what-may-be-sent",
+      "name": "What may be sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.mode }}",
+              "rightValue": "free_text",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "free-text-allowed",
+      "name": "Free text allowed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://dialogs.tehprof.kz/api/v1/gw/messages/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel_id: $(\"Order shipped\").item.json.body.channel_id, chat_id: $(\"Order shipped\").item.json.body.phone, client_msg_id: \"shipped-\" + $(\"Order shipped\").item.json.body.order, text: `Order ${$(\"Order shipped\").item.json.body.order} is on its way, courier ${$(\"Order shipped\").item.json.body.courier}.` }) }}",
+        "options": {}
+      },
+      "id": "send-text",
+      "name": "Send text",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        -100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://dialogs.tehprof.kz/api/v1/gw/messages/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel_id: $(\"Order shipped\").item.json.body.channel_id, chat_id: $(\"Order shipped\").item.json.body.phone, client_msg_id: \"shipped-\" + $(\"Order shipped\").item.json.body.order, template: { name: \"order_shipped\", language: \"en\", params: { body: [String($(\"Order shipped\").item.json.body.order), String($(\"Order shipped\").item.json.body.courier)] } } }) }}",
+        "options": {}
+      },
+      "id": "send-template",
+      "name": "Send template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "content": "## Order notification\nYour shop posts `{\"channel_id\": \"32\", \"phone\": \"77010009988\", \"order\": \"A-42\", \"courier\": \"DHL\"}` to this webhook.\n\nInside the 24-hour window the customer gets plain text. Outside it only an approved template may go out, so create a template `order_shipped` with the body `Order {{1}} shipped, courier {{2}}.` first.\n\nCredentials: **Header Auth** `Authorization: Bearer gw_…` in the HTTP Request nodes, and your own Header Auth on **Order shipped**.",
+        "width": 620,
+        "height": 340
+      },
+      "id": "note",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -400
+      ]
+    }
+  ],
+  "connections": {
+    "Order shipped": {
+      "main": [
+        [
+          {
+            "node": "What may be sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What may be sent": {
+      "main": [
+        [
+          {
+            "node": "Free text allowed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Free text allowed": {
+      "main": [
+        [
+          {
+            "node": "Send text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

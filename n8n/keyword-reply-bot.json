@@ -1,0 +1,254 @@
+{
+  "name": "TehProf Dialogs: keyword reply bot for WhatsApp, Telegram and MAX",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dialogs-keywords",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "dialogs-webhook",
+      "name": "Dialogs webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "dialogs-keywords"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the exact text that TehProf Dialogs signed: timestamp.delivery_id.raw_body\nconst item = $input.first();\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst h = item.json.headers;\nconst ts = h['x-dialogs-timestamp'] ?? '';\nconst delivery = h['x-dialogs-delivery-id'] ?? '';\nreturn [{ json: { raw, ts, delivery, sent: h['x-dialogs-signature-v2'] ?? '', signed: `${ts}.${delivery}.${raw}` } }];"
+      },
+      "id": "read-delivery",
+      "name": "Read delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signed }}",
+        "dataPropertyName": "signature",
+        "secret": "PASTE_HMAC_SECRET_HERE",
+        "encoding": "hex"
+      },
+      "id": "sign",
+      "name": "Sign",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Drop anything not signed by TehProf Dialogs, then keep only new texts from customers\nconst d = $input.first().json;\nconst fresh = Math.abs(Date.now() / 1000 - Number(d.ts)) <= 300;\nconst signed = d.sent.split(',').map((s) => s.trim()).includes(`sha256=${d.signature}`);\nif (!d.ts || !fresh || !signed) return [];\nreturn (JSON.parse(d.raw).messages ?? [])\n  .filter((m) => m.event === 'message.created' && m.direction === 'incoming' && m.source === 'customer')\n  .filter((m) => m.text && !m.metadata?.notice)\n  // in a WhatsApp group the sender differs from the chat: do not answer there\n  .filter((m) => !(m.chat_type === 'whatsapp' && m.sender_phone && m.sender_phone !== m.chat_id))\n  .map((m) => ({ json: m }));"
+      },
+      "id": "customer-texts-only",
+      "name": "Customer texts only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.message_id }}",
+        "options": {}
+      },
+      "id": "skip-repeats",
+      "name": "Skip repeats",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Your rule. Leave reply empty to stay silent.\nconst m = $json;\nconst text = m.text.toLowerCase();\nlet reply = '';\nif (/price|cost/.test(text)) reply = 'Our price list: https://example.com/prices';\nelse if (/hours|open/.test(text)) reply = 'We are open Monday to Friday, 9:00 to 18:00.';\nreturn { json: { ...m, reply } };"
+      },
+      "id": "your-rule",
+      "name": "Your rule",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.reply }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "has-a-reply",
+      "name": "Has a reply",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://dialogs.tehprof.kz/api/v1/gw/messages/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel_id: $json.channel_id, chat_type: $json.chat_type, chat_id: $json.chat_id, client_msg_id: \"n8n-\" + $json.message_id, text: $json.reply }) }}",
+        "options": {}
+      },
+      "id": "send-reply",
+      "name": "Send reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        -80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "content": "## Keyword reply bot\n1. In TehProf Dialogs open **Settings → API** and create a key with the permissions *see lines*, *send messages* and *manage webhooks*.\n2. In n8n create a **Header Auth** credential: name `Authorization`, value `Bearer gw_…`. Select it in the HTTP Request nodes.\n3. Activate the workflow and register its **production** URL with `PUT /webhook/` (see `curl/quickstart.sh`).\n4. Paste the returned `hmac_secret` into the **Sign** node.",
+        "width": 620,
+        "height": 320
+      },
+      "id": "note",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -380
+      ]
+    }
+  ],
+  "connections": {
+    "Dialogs webhook": {
+      "main": [
+        [
+          {
+            "node": "Read delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read delivery": {
+      "main": [
+        [
+          {
+            "node": "Sign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign": {
+      "main": [
+        [
+          {
+            "node": "Customer texts only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer texts only": {
+      "main": [
+        [
+          {
+            "node": "Skip repeats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip repeats": {
+      "main": [
+        [
+          {
+            "node": "Your rule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your rule": {
+      "main": [
+        [
+          {
+            "node": "Has a reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has a reply": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

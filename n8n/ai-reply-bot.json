@@ -1,0 +1,291 @@
+{
+  "name": "TehProf Dialogs: AI reply bot for WhatsApp, Telegram and MAX",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dialogs-ai",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "dialogs-webhook",
+      "name": "Dialogs webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "dialogs-ai"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the exact text that TehProf Dialogs signed: timestamp.delivery_id.raw_body\nconst item = $input.first();\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst h = item.json.headers;\nconst ts = h['x-dialogs-timestamp'] ?? '';\nconst delivery = h['x-dialogs-delivery-id'] ?? '';\nreturn [{ json: { raw, ts, delivery, sent: h['x-dialogs-signature-v2'] ?? '', signed: `${ts}.${delivery}.${raw}` } }];"
+      },
+      "id": "read-delivery",
+      "name": "Read delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signed }}",
+        "dataPropertyName": "signature",
+        "secret": "PASTE_HMAC_SECRET_HERE",
+        "encoding": "hex"
+      },
+      "id": "sign",
+      "name": "Sign",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Drop anything not signed by TehProf Dialogs, then keep only new texts from customers\nconst d = $input.first().json;\nconst fresh = Math.abs(Date.now() / 1000 - Number(d.ts)) <= 300;\nconst signed = d.sent.split(',').map((s) => s.trim()).includes(`sha256=${d.signature}`);\nif (!d.ts || !fresh || !signed) return [];\nreturn (JSON.parse(d.raw).messages ?? [])\n  .filter((m) => m.event === 'message.created' && m.direction === 'incoming' && m.source === 'customer')\n  .filter((m) => m.text && !m.metadata?.notice)\n  // in a WhatsApp group the sender differs from the chat: do not answer there\n  .filter((m) => !(m.chat_type === 'whatsapp' && m.sender_phone && m.sender_phone !== m.chat_id))\n  .map((m) => ({ json: m }));"
+      },
+      "id": "customer-texts-only",
+      "name": "Customer texts only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.message_id }}",
+        "options": {}
+      },
+      "id": "skip-repeats",
+      "name": "Skip repeats",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "options": {
+          "systemMessage": "You answer customers of our company in a messenger. Reply in the customer's language, in one to three short sentences. Use only these facts:\n- We are open Monday to Friday, 9:00 to 18:00.\n- Prices: https://example.com/prices\nIf the answer is not in the facts, say that a colleague will reply soon. Never invent prices, dates or promises."
+        }
+      },
+      "id": "write-an-answer",
+      "name": "Write an answer",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "openai-model",
+      "name": "OpenAI model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1060,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.channel_id + ':' + $json.chat_id }}",
+        "contextWindowLength": 10
+      },
+      "id": "chat-memory",
+      "name": "Chat memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1240,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// The agent returns { output }; take the chat from the message it answered\nconst m = $('Skip repeats').item.json;\nreturn { json: { ...m, reply: $json.output } };"
+      },
+      "id": "prepare-reply",
+      "name": "Prepare reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://dialogs.tehprof.kz/api/v1/gw/messages/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel_id: $json.channel_id, chat_type: $json.chat_type, chat_id: $json.chat_id, client_msg_id: \"n8n-\" + $json.message_id, text: $json.reply }) }}",
+        "options": {}
+      },
+      "id": "send-reply",
+      "name": "Send reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1660,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "content": "## AI reply bot\n1. In TehProf Dialogs open **Settings → API** and create a key with the permissions *see lines*, *send messages* and *manage webhooks*.\n2. In n8n create a **Header Auth** credential: name `Authorization`, value `Bearer gw_…`. Select it in the HTTP Request nodes.\n3. Activate the workflow and register its **production** URL with `PUT /webhook/` (see `curl/quickstart.sh`).\n4. Paste the returned `hmac_secret` into the **Sign** node.\n5. Select your OpenAI credential in **OpenAI model**, or replace that node with any other chat model.\n6. Put your own facts into the system message of **Write an answer**.",
+        "width": 620,
+        "height": 400
+      },
+      "id": "note",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -460
+      ]
+    }
+  ],
+  "connections": {
+    "Dialogs webhook": {
+      "main": [
+        [
+          {
+            "node": "Read delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read delivery": {
+      "main": [
+        [
+          {
+            "node": "Sign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign": {
+      "main": [
+        [
+          {
+            "node": "Customer texts only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer texts only": {
+      "main": [
+        [
+          {
+            "node": "Skip repeats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip repeats": {
+      "main": [
+        [
+          {
+            "node": "Write an answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write an answer": {
+      "main": [
+        [
+          {
+            "node": "Prepare reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare reply": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write an answer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Write an answer",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}
