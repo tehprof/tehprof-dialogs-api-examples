@@ -15,8 +15,8 @@
 ## Неден бастау керек
 
 1. TehProf Dialogs ішінде «Баптаулар → API» бөлімін ашып, кілт жасаңыз. `gw_…` кілті бір рет қана көрсетіледі.
-2. `channel_id` нөмірін біліңіз: `DIALOGS_KEY=gw_... curl/quickstart.sh channels`.
-3. Өз мекенжайыңызды тіркеңіз: `curl/quickstart.sh webhook https://сіздің-сервер/dialogs 32`. Жауаптағы `hmac_secret` мәнін сақтап қойыңыз.
+2. `channel_id` нөмірін біліңіз: `DIALOGS_KEY=gw_... bash curl/quickstart.sh channels`.
+3. Өз мекенжайыңызды тіркеңіз: `bash curl/quickstart.sh webhook https://сіздің-сервер/dialogs 32`. Жауаптағы `hmac_secret` мәнін сақтап қойыңыз.
 4. Ботты іске қосыңыз: `DIALOGS_SECRET=... python3 python/bot.py`.
 
 n8n үшін «Import from file» таңдап, `n8n` қалтасындағы сценарийді ашыңыз да, ондағы нұсқауды орындаңыз.

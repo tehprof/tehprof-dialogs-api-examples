@@ -24,12 +24,12 @@ Every bot here checks the delivery signature, skips repeated deliveries and neve
 
    ```bash
    export DIALOGS_KEY=gw_...
-   curl/quickstart.sh channels
+   bash curl/quickstart.sh channels
    ```
 3. Register your public https address. Keep the `hmac_secret` from the reply: it signs every delivery.
 
    ```bash
-   curl/quickstart.sh webhook https://your-service.example/dialogs 32
+   bash curl/quickstart.sh webhook https://your-service.example/dialogs 32
    ```
 4. Start a bot:
 

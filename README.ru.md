@@ -18,8 +18,8 @@
 ## С чего начать
 
 1. В TehProf Dialogs откройте «Настройки → API» и создайте ключ. Отметьте линии и права: видеть линии, отправлять сообщения, управлять вебхуками. Ключ `gw_…` показывается один раз. Нет аккаунта — [начните с бесплатной пробы](https://dialogs.tehprof.kz/help/trial-payment-invoice/?utm_source=github&utm_medium=repo&utm_content=api-examples).
-2. Узнайте `channel_id`: `DIALOGS_KEY=gw_... curl/quickstart.sh channels`.
-3. Укажите свой адрес: `curl/quickstart.sh webhook https://ваш-сервер/dialogs 32`. Сохраните `hmac_secret` из ответа.
+2. Узнайте `channel_id`: `DIALOGS_KEY=gw_... bash curl/quickstart.sh channels`.
+3. Укажите свой адрес: `bash curl/quickstart.sh webhook https://ваш-сервер/dialogs 32`. Сохраните `hmac_secret` из ответа.
 4. Запустите бота: `DIALOGS_SECRET=... python3 python/bot.py`.
 
 **n8n:** выберите «Import from file», возьмите сценарий из папки `n8n` и следуйте заметке на поле. Сценарии проверены на n8n 3.7.4 и собраны из встроенных узлов.
