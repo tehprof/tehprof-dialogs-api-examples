@@ -6,7 +6,7 @@
 
 | Мысал | Не істейді |
 |---|---|
-| [`n8n/ai-reply-bot.json`](n8n/ai-reply-bot.json) | ЖИ клиентке өз тілінде, сіз берген деректер бойынша жауап береді |
+| [`n8n/ai-reply-bot.json`](n8n/ai-reply-bot.json) | ЖИ клиентке өз тілінде, сіз берген деректер бойынша жауап береді, жауап табылмаса, әңгімені қызметкерге береді |
 | [`n8n/keyword-reply-bot.json`](n8n/keyword-reply-bot.json) | Кілт сөздер бойынша жауап береді, ЖИ керек емес |
 | [`n8n/order-notification.json`](n8n/order-notification.json) | Тапсырыс туралы хабарлайды: кәдімгі мәтін немесе мақұлданған WhatsApp үлгісі |
 | [`python/bot.py`](python/bot.py), [`node/bot.mjs`](node/bot.mjs) | Қосымша пакетсіз жазылған бот |

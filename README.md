@@ -8,7 +8,7 @@ Ready-to-run examples for the [TehProf Dialogs](https://dialogs.tehprof.kz/?lang
 
 | Example | What it does |
 |---|---|
-| [`n8n/ai-reply-bot.json`](n8n/ai-reply-bot.json) | An AI agent answers customers in their language from your facts and remembers the last messages of each chat |
+| [`n8n/ai-reply-bot.json`](n8n/ai-reply-bot.json) | An AI agent answers customers in their language from your facts, remembers the last messages of each chat and hands over to a person when the facts have no answer |
 | [`n8n/keyword-reply-bot.json`](n8n/keyword-reply-bot.json) | Replies by keywords, no AI needed |
 | [`n8n/order-notification.json`](n8n/order-notification.json) | Your shop reports an order; the customer gets plain text inside the 24-hour window or an approved WhatsApp template outside it |
 | [`python/bot.py`](python/bot.py) | A reply bot on the Python standard library |
@@ -39,7 +39,7 @@ Every bot here checks the delivery signature, skips repeated deliveries and neve
 
 ### n8n
 
-In n8n choose **Import from file**, take a workflow from the `n8n` folder and follow the note on the canvas. You need one **Header Auth** credential (`Authorization`: `Bearer gw_…`) and, for the bots, the `hmac_secret` in the **Sign** node. The workflows use built-in nodes only and were run on n8n 3.7.4. Do not share an exported workflow with your secret inside.
+In n8n choose **Import from file**, take a workflow from the `n8n` folder and follow the note on the canvas. You need one **Header Auth** credential (`Authorization`: `Bearer gw_…`) and, for the bots, a **Crypto** credential with the `hmac_secret`. The workflows use built-in nodes only and were run on n8n 3.7.5.
 
 ## Good to know
 
