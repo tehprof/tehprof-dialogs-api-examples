@@ -39,7 +39,7 @@ Every bot here checks the delivery signature, skips repeated deliveries and neve
 
 ### n8n
 
-In n8n choose **Import from file**, take a workflow from the `n8n` folder and follow the note on the canvas. You need one **Header Auth** credential (`Authorization`: `Bearer gw_…`) and, for the bots, a **Crypto** credential with the `hmac_secret`. The workflows use built-in nodes only and were run on n8n 3.7.5.
+In n8n choose **Import from file**, take a workflow from the `n8n` folder and follow the note on the canvas. You need one **Header Auth** credential (`Authorization`: `Bearer gw_…`) and, for the bots, a **Crypto** credential with the `hmac_secret`. The workflows use built-in nodes only and were run on n8n 3.7.6.
 
 ## Good to know
 
